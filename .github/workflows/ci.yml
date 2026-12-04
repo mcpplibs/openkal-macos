@@ -515,6 +515,11 @@ jobs:
     name: x86_64, linked with no SDK
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # The platform release groups the openkal this package requires: 0.28.0
+    # named openkal 0.25.3 and was refused since 0.24.0 asks for ^0.26.0.
+    # 0.32.1 names 0.26.0 and needs mcpp 2026.11.17.1 or later.
+    env:
+      MCPP_VERSION: 2026.11.27.1
     steps:
       - uses: actions/checkout@v4
         with: { path: openkal-macos }
@@ -543,7 +548,7 @@ jobs:
           kind = "bin"
           main = "src/main.c"
           [target.x86_64-macos-musl]
-          platform = "openkal-platform@0.28.0"
+          platform = "openkal-platform@0.32.1"
           [target.x86_64-macos-musl.layers]
           kernel-abi = { path = "../openkal-macos" }
           TOML
