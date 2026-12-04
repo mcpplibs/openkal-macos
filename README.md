@@ -5,10 +5,10 @@ written on the kernel's own calls.
 
 ```toml
 [dependencies]
-openkal = "0.26.0"
+openkal = "0.26.1"
 
 [target.'cfg(os = "macos")'.dependencies]
-openkal-macos = "0.24.1"
+openkal-macos = "0.24.2"
 ```
 
 Its purpose is as much to test the specification as to be used. A specification
@@ -197,6 +197,17 @@ here it was a system call per answer until 0.17.1, and clangd.okb parsed 1.25 to
 same image parses as fast on Linux arm64. Since 0.17.1 it is the same kernel identifier, read from the record
 this system's library keeps for each thread (`pthread_threadid_np`, a name no C
 library in this ecosystem defines).
+
+## What 0.24.2 changes
+
+**A start that states no preference leaves the environment as it was given**
+(openkal 0.26.1, clause 7.17). A start removed every `KAL_RESOURCES` variable the
+caller gave and wrote this process's own preference where it was not balanced, so
+a program that is not an openkal program received a variable its caller had not
+written, and a caller that composed an environment could not start a program with
+the default. The variable is now written only for a start that states a
+preference; a caller that passes its own environment on passes its preference with
+it. The suite of 0.26.1 observes both starts.
 
 ## What 0.24.1 corrects
 

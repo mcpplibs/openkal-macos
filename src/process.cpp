@@ -8,7 +8,6 @@
 extern "C" int sandbox_init_with_parameters(const char* profile, unsigned long long flags,
                                             const char* const parameters[], char** error);
 namespace okm {
-int resource_preference();
 void fork_prepare();
 void fork_parent();
 void fork_child();
@@ -120,7 +119,11 @@ constexpr okm_uptr kPidDigits   = 10;
 // THE TWO VARIABLES 0.23 WRITES BESIDE IT: what each grant carries
 // (`KAL_GRANT_RIGHTS', read in fs.cpp) and the started program's resource
 // preference (`KAL_RESOURCES', read in env.cpp). A value of either the caller
-// supplied is left out.
+// supplied is left out where this start writes its own. A start that states no
+// preference writes none and leaves the caller's variable where it is: the
+// preference is inherited through the environment the caller gives
+// (openkal 0.26.1, clause 7.17), and a program that is not an openkal program
+// receives exactly that environment.
 constexpr char     kRights[]     = "KAL_GRANT_RIGHTS=";
 constexpr okm_uptr kRightsLen    = sizeof kRights - 1;
 constexpr char     kResources[]  = "KAL_RESOURCES=";
@@ -265,7 +268,7 @@ struct vector {
                    const kal_preopen* grants, kal_uintptr g, const conveyance& c) {
         auto left_out = [&](const char* s, kal_uintptr l) {
             return names_preopens(s, l) || starts_with(s, l, kRights, kRightsLen)
-                || starts_with(s, l, kResources, kResourcesLen);
+                || (c.resources && starts_with(s, l, kResources, kResourcesLen));
         };
         kal_uintptr kept = 0;
         okm_uptr total = 0;
@@ -894,14 +897,9 @@ int kal_process_spawn(const kal_spawn* how,
         okm::copy(carry.rights + carry.rights_len, prefix, plen); carry.rights_len += plen;
         carry.any_rights = true;
     }
-    {
-        const int own = okm::resource_preference();
-        const int asked = preference == KAL_SPAWN_RESOURCES_PERFORMANCE ? 1
-                        : preference == KAL_SPAWN_RESOURCES_ECONOMY ? 2
-                        : preference == KAL_SPAWN_RESOURCES_BALANCED ? 0 : own;
-        carry.resources = asked == 1 ? "performance" : asked == 2 ? "economy"
-                        : preference != 0 ? "balanced" : nullptr;
-    }
+    carry.resources = preference == KAL_SPAWN_RESOURCES_PERFORMANCE ? "performance"
+                    : preference == KAL_SPAWN_RESOURCES_ECONOMY ? "economy"
+                    : preference == KAL_SPAWN_RESOURCES_BALANCED ? "balanced" : nullptr;
 
     vector args, envs;
     if (!args.build(argv, argv_lens, argc)) return kal_err_no_memory;
