@@ -337,18 +337,20 @@ int run(const char* const* args, const kal_uintptr* lens, kal_uintptr argc,
         kal_process_channel_close(err_mine);
     }
 
-    int st = 0, ended_by_environment = 0;
+    int st = 0, ended_by_environment = 0, waited = kal_ok;
     if (!expired && kept) {
         const kal_u64 ns = left(deadline);
         if (ns == 0) expired = true;
-        else if (kal_timeout_wait_process(p, ns, &st, &ended_by_environment) == kal_err_again) expired = true;
+        else if (const int w = kal_timeout_wait_process(p, ns, &st, &ended_by_environment); w == kal_err_again)
+            expired = true;
+        else waited = w;
     }
-    if (expired || !kept) {
+    if (expired || !kept || waited != kal_ok) {
         // Ended outright: a tool waiting for a person, or stopped, ends at once.
         okm::sys(okm::nr_kill, static_cast<okm_long>(p.h & 0xffffffffu), 9 /* SIGKILL */);
         kal_process_wait(p, &st, &ended_by_environment);
         kal_process_close(p);
-        return expired ? kal_err_again : kal_err_no_memory;
+        return expired ? kal_err_again : !kept ? kal_err_no_memory : waited;
     }
     kal_process_close(p);
     if (ended_by_environment) return kal_err_io;
