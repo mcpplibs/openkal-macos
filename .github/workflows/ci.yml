@@ -558,6 +558,20 @@ jobs:
             sleep 60
           done
           mcpp self config --mirror GLOBAL
+      # THE SPECIFICATION AS WRITTEN AT THE BRANCH UNDER TEST, as the conformance
+      # job reads it. A release that asks for a newer patch of openkal than the
+      # platform's version group names (0.24.3 asks for ^0.26.2; 0.32.1 names
+      # 0.26.0) is built with the project choosing its openkal over the group's
+      # (mcpp's `override', which only the root may state): a patch adds only
+      # what an implementation may decline, so the group's C library builds
+      # against it unchanged.
+      - name: The specification
+        run: |
+          git clone --quiet https://github.com/mcpplibs/openkal.git .spec
+          branch='${{ github.head_ref || github.ref_name }}'
+          if git -C .spec rev-parse --verify --quiet "origin/$branch" > /dev/null; then
+            git -C .spec checkout --quiet "origin/$branch"
+          fi
       - name: A release build, this package as the kernel-abi layer
         run: |
           set -euo pipefail
@@ -569,6 +583,8 @@ jobs:
           [targets.zeroing]
           kind = "bin"
           main = "src/main.c"
+          [dependencies]
+          mcpplibs.openkal = { path = "../.spec", override = true }
           [target.x86_64-macos-musl]
           platform = "openkal-platform@0.32.1"
           [target.x86_64-macos-musl.layers]
