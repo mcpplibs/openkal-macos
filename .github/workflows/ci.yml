@@ -184,9 +184,14 @@ jobs:
 
       - uses: ./.github/actions/mtest
 
+      # THE KEYCHAIN IS THE RUNNER'S (openkal 0.26.2, clause 11 entry 67): a
+      # machine that exists for the run, so the suite's `secret' section may
+      # write into it, which it does only when told so.
       - name: Every interface, every kind of examination
+        env:
+          OPENKAL_CONFORMANCE_SECRET: '1'
         run: |
-          bash .spec/tools/run-conformance.sh openkal-macos . full,optional
+          bash .spec/tools/run-conformance.sh openkal-macos . full,optional,secret
 
       # CLONING THE SPECIFICATION IS NOT THE SAME AS BUILDING AGAINST IT.
       #
@@ -238,7 +243,14 @@ jobs:
       # only, this kernel returns a second value there, and an optimizing
       # compiler kept an argument in it across the call. The dev profile keeps
       # nothing in a register across a call and never showed it.
+      # tests/secret_store.cpp writes into the runner's keychain and, for a
+      # moment, makes a locked scratch keychain its default: both only where
+      # these say the keychains are the run's. Unset, the case is skipped, and
+      # the assertion below then fails, as it should here.
       - name: This package's own tests
+        env:
+          OPENKAL_CONFORMANCE_SECRET: '1'
+          OPENKAL_MACOS_SECRET_SCRATCH: '1'
         run: |
           set -euo pipefail
           for profile in dev release; do
@@ -262,6 +274,9 @@ jobs:
       # (0.23.3, `undefined symbol: strlen`). The SDK must answer, so this
       # needs an mcpp that states it (`MCPP_TARGET_SDK`, 2026.11.14.1+).
       - name: This package's own tests, the target requested
+        env:
+          OPENKAL_CONFORMANCE_SECRET: '1'
+          OPENKAL_MACOS_SECRET_SCRATCH: '1'
         run: |
           set -euo pipefail
           mcpp test --target aarch64-macos 2>&1 | tee tests-target.log
@@ -437,10 +452,17 @@ jobs:
           #     before this package's initialiser ran: an initialiser linked
           #     ahead of it runs first on this format (src/env.cpp). Names no C
           #     library in this ecosystem defines.
+          #   NSAddImage, NSLookupSymbolInImage, NSAddressOfSymbol
+          #                                     THE LOADER'S way to bring in an
+          #     image and find a name in it (0.24.3): openkal.secret asks
+          #     Security.framework whether the default keychain is unlocked
+          #     before the system's tool could ask a person (src/secret.cpp).
+          #     Names no C library in this ecosystem defines, where `dlopen' is
+          #     one; referenced weakly.
           #   okm_sigtramp                      this package's own: the
           #     trampoline a handler is installed with (src/process.cpp), named
           #     in C because the kernel's interface takes its address.
-          permitted='^_?(memcpy|memmove|memset|memcmp|bzero|clock_gettime_nsec_np|pthread_create_from_mach_thread|pthread_create|pthread_join|_pthread_self|_pthread_get_stackaddr_np|_pthread_get_stacksize_np|pthread_set_qos_class_self_np|pthread_threadid_np|_dyld_atfork_(prepare|parent)|_dyld_fork_child|_(malloc|libc)_fork_(prepare|parent|child)|_pthread_atfork_(prepare|parent|child)|_mach_fork_child|__libc_start_main|main|kal_[a-z_]+|__stack_chk_guard|__stack_chk_fail|GCC_except_table.*|_ZN3okm.*|__Unwind_Resume|__dso_handle|__cxa_atexit|mach_task_self_|mach_vm_protect|sandbox_init_with_parameters|_NSGetArgc|_NSGetArgv|_NSGetEnviron|okm_sigtramp|section\$(start|end)\$__TEXT\$__(eh_frame|unwind_info))$'
+          permitted='^_?(memcpy|memmove|memset|memcmp|bzero|clock_gettime_nsec_np|pthread_create_from_mach_thread|pthread_create|pthread_join|_pthread_self|_pthread_get_stackaddr_np|_pthread_get_stacksize_np|pthread_set_qos_class_self_np|pthread_threadid_np|_dyld_atfork_(prepare|parent)|_dyld_fork_child|_(malloc|libc)_fork_(prepare|parent|child)|_pthread_atfork_(prepare|parent|child)|_mach_fork_child|__libc_start_main|main|kal_[a-z_]+|__stack_chk_guard|__stack_chk_fail|GCC_except_table.*|_ZN3okm.*|__Unwind_Resume|__dso_handle|__cxa_atexit|mach_task_self_|mach_vm_protect|sandbox_init_with_parameters|_NSGetArgc|_NSGetArgv|_NSGetEnviron|NSAddImage|NSLookupSymbolInImage|NSAddressOfSymbol|okm_sigtramp|section\$(start|end)\$__TEXT\$__(eh_frame|unwind_info))$'
           # Reported with the object that references it. A symbol without the
           # object it came from names a fault and not a place, and the first
           # time this check fired the answer was in the object rather than in
