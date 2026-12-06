@@ -58,6 +58,14 @@ current-version: 1351.0.0
 # initialiser linked ahead of this package asks before this package's own
 # initialiser has recorded them (src/env.cpp). The same rule admits them.
 #
+# THREE MORE IN 0.24.3 (openkal 0.26.2): the loader's own way to bring in an
+# image and find a name in it (`NSAddImage', `NSLookupSymbolInImage',
+# `NSAddressOfSymbol'), through which openkal.secret asks Security.framework
+# whether the default keychain is unlocked before the system's tool could ask a
+# person (src/secret.cpp). `dlopen' would do the same and is a name a C library
+# above may define for itself; these are names no C library in this ecosystem
+# defines. They are referenced weakly: a system without them is not asked.
+#
 # `dyld_stub_binder' is not called by anything here or in any source: it is
 # referenced by the LINKER, for the lazy binding it emits, and it is therefore a
 # requirement of the object format rather than of this package.
@@ -87,7 +95,8 @@ exports:
                    _pthread_set_qos_class_self_np, _pthread_threadid_np,
                    __pthread_self, dyld_stub_binder,
                    _mach_task_self_, _mach_vm_protect, _sandbox_init_with_parameters,
-                   __NSGetArgc, __NSGetArgv, __NSGetEnviron ]
+                   __NSGetArgc, __NSGetArgv, __NSGetEnviron,
+                   _NSAddImage, _NSAddressOfSymbol, _NSLookupSymbolInImage ]
   - targets:     [ x86_64-macos ]
     symbols:     [ ___bzero ]
 ...

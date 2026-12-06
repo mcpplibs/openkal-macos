@@ -5,10 +5,10 @@ written on the kernel's own calls.
 
 ```toml
 [dependencies]
-openkal = "0.26.1"
+openkal = "0.26.2"
 
 [target.'cfg(os = "macos")'.dependencies]
-openkal-macos = "0.24.2"
+openkal-macos = "0.24.3"
 ```
 
 Its purpose is as much to test the specification as to be used. A specification
@@ -197,6 +197,23 @@ here it was a system call per answer until 0.17.1, and clangd.okb parsed 1.25 to
 same image parses as fast on Linux arm64. Since 0.17.1 it is the same kernel identifier, read from the record
 this system's library keeps for each thread (`pthread_threadid_np`, a name no C
 library in this ecosystem defines).
+
+## What 0.24.3 adds (openkal 0.26.2)
+
+**`openkal.secret`: a secret the user's keychain keeps** (clause 11, entry 67).
+
+| | on this system |
+| --- | --- |
+| the store | the user's keychains as the system's tool knows them: a put goes to the default keychain, a get and a removal find the pair in the keychains the user lists |
+| who touches an item | `/usr/bin/security`, never this program: the system binds an item to the code of the program that made it, and a program no vendor signed is another program after every build (measured: refused, -25293). The tool's code does not change with the program's, so the secret is the user's and every program of the user reaches it the same way --- as gh's keyring library does |
+| nobody is waited for | the tool asks a person when the keychain is locked and waits (measured: still waiting after 15 s). The default keychain is first asked whether it is unlocked, in this process and read-only, through Security.framework loaded at run time by the loader's `NSAddImage` family (names no C library defines; weak); locked is `kal_err_again`, none is `kal_err_not_found`. What still asks a person is bounded: five seconds, then the tool is ended and the answer is `kal_err_again` |
+| the secret | never on a command line: a put's command is the tool's standard input (`security -i`), the secret quoted as text where it can be and in hexadecimal otherwise. The tool reads 4094 bytes of command; longer is `kal_err_no_space` --- with the longest names, 1517 bytes of any secret, above `KAL_SECRET_MIN_CAPACITY` |
+| read back | exactly, from what `find-generic-password -g` prints: `"text"` or `0x` and hexadecimal (measured for every kind of byte) |
+
+`tests/secret_store.cpp` writes into the keychain only where
+`OPENKAL_CONFORMANCE_SECRET=1` says it is the run's, and makes a locked scratch
+keychain the default for a moment only where `OPENKAL_MACOS_SECRET_SCRATCH=1` also
+says so; CI sets both.
 
 ## What 0.24.2 changes
 
@@ -450,6 +467,13 @@ rather than the specification.
 ```bash
 git clone https://github.com/mcpplibs/openkal .spec
 bash .spec/tools/run-conformance.sh openkal-macos . full,optional
+```
+
+The `secret` section writes into the user's keychain, so it runs only where the
+keychain is the run's, and is told so:
+
+```bash
+OPENKAL_CONFORMANCE_SECRET=1 bash .spec/tools/run-conformance.sh openkal-macos . full,optional,secret
 ```
 
 ## Architectures
