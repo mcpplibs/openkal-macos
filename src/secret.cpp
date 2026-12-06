@@ -77,6 +77,7 @@ void* NSAddressOfSymbol(void* symbol) __attribute__((weak_import));
 namespace {
 
 constexpr char      kTool[]   = "/usr/bin/security";
+constexpr char      kToolFromRoot[] = "usr/bin/security";   // as a start names it: below its base
 constexpr okm_uptr  kLine     = 4094;                  // the longest command the tool reads whole
 constexpr kal_u64   kBoundNs  = 5000000000ull;          // five seconds for one run of the tool
 constexpr okm_uptr  kCaptureMax = okm_uptr{1} << 22;   // what a get holds of the tool's output
@@ -280,7 +281,7 @@ int run(const char* const* args, const kal_uintptr* lens, kal_uintptr argc,
         }
     }
 
-    // The tool is named absolutely and runs in the root.
+    // The tool is named below the root, where it also runs.
     const okm_long root = okm::sys(okm::nr_openat, okm::at_fdcwd, reinterpret_cast<okm_long>("/"),
                                    okm::o_rdonly | okm::o_directory | okm::o_cloexec, 0);
     int rc = okm::failed(root) ? okm::translate(root) : kal_ok;
@@ -295,7 +296,7 @@ int run(const char* const* args, const kal_uintptr* lens, kal_uintptr argc,
         kal_spawn_streams streams{};
         if (input != nullptr) streams.in = in_child;
         if (err != nullptr) streams.err = err_child;
-        rc = kal_process_spawn(&how, kTool, sizeof kTool - 1, const_cast<const char**>(args), lens, argc,
+        rc = kal_process_spawn(&how, kToolFromRoot, sizeof kToolFromRoot - 1, const_cast<const char**>(args), lens, argc,
                                env.items, env.lens, env.count, &streams, &p);
         okm::release(dir.h);
     }
