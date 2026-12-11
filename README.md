@@ -40,6 +40,10 @@ is measured with a peek that takes neither bytes nor descriptors, and stays. Eac
 socket has `SO_NOSIGPIPE`, so a send to a peer that has gone reports it instead of
 ending the program. `KAL_PROCESS_PROP_UNIT_HELD` is not claimed: a unit is a process
 group, which a member may leave. Observed across a start in `tests/openkal_0_27.cpp`.
+**Reached by a name** (`kal_channel_listen_at`, `kal_channel_accept`,
+`kal_channel_connect_at`): the channel is a local stream socket already, so the
+rendezvous is `kal_net_listen_at`'s own, each end prepared as a pair's is; a
+connector's messages wait in its socket until it is accepted.
 
 ## Observable process units
 
