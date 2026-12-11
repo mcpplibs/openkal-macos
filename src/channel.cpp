@@ -20,6 +20,10 @@
 #include "handle.h"
 #include <openkal/channel.h>
 
+namespace okm {
+int at_name(kal_dir base, const char* name, kal_uintptr len, bool listen, kal_uintptr& out);   // net.cpp
+}
+
 namespace {
 
 constexpr okm_long nr_recvmsg = 27, nr_sendmsg = 28, nr_socketpair = 135;
@@ -250,6 +254,48 @@ int kal_channel_adopt(kal_stream s, kal_channel* out) {
     if (fd < 0 || fd >= okm::kMaxDescriptor || !is_channel(static_cast<int>(fd))) return kal_err_invalid;
     *out = kal_channel{ okm::pack(static_cast<int>(fd)) };
     return kal_ok;
+}
+
+// A CHANNEL REACHED BY A NAME: the channel is a local stream socket already, so
+// the rendezvous is `kal_net_listen_at''s own (net.cpp), each end prepared as a
+// pair's is. A connector's framed messages wait in its socket until it is accepted.
+int kal_channel_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_channel_listener* out) {
+    if (out == nullptr) return kal_err_invalid;
+    return okm::at_name(base, name, len, true, out->h);
+}
+
+int kal_channel_accept(kal_channel_listener l, kal_channel* out) {
+    const int fd = okm::unpack(l.h);
+    if (fd < 0 || out == nullptr) return kal_err_invalid;
+    for (;;) {
+        const okm_long r = okm::sys(okm::nr_accept, fd, 0, 0);
+        if (okm::interrupted(r)) continue;
+        if (okm::failed(r)) return okm::translate(r);
+        if (!prepare(static_cast<int>(r))) {
+            okm::sys(okm::nr_close, r);
+            return kal_err_io;
+        }
+        out->h = okm::pack(static_cast<int>(r));
+        return kal_ok;
+    }
+}
+
+int kal_channel_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_channel* out) {
+    if (out == nullptr) return kal_err_invalid;
+    kal_uintptr h = 0;
+    if (const int rc = okm::at_name(base, name, len, false, h); rc != kal_ok) return rc;
+    const int fd = okm::unpack(h);
+    if (!prepare(fd)) {
+        okm::sys(okm::nr_close, fd);
+        return kal_err_io;
+    }
+    out->h = h;
+    return kal_ok;
+}
+
+void kal_channel_listener_close(kal_channel_listener l) {
+    const int fd = okm::unpack(l.h);
+    if (fd >= 0) okm::sys(okm::nr_close, fd);
 }
 
 }  // extern "C"

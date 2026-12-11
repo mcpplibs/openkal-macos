@@ -48,13 +48,14 @@ int report_address(okm_long call, int fd, kal_endpoint* out) {
 
 namespace okm { kal_uintptr volume_props_of(int fd); }   // fs.cpp
 
-namespace {
+namespace okm {
 // A RENDEZVOUS AT A NAME (0.17). This kernel binds a local socket to a path and
 // has no call that binds beneath a descriptor; it does have a working
 // directory per THREAD (`__pthread_fchdir'), so the name is bound relative to
 // the directory the caller holds by entering it on this thread alone and
 // leaving it again --- no other context's names change meaning meanwhile. The
-// address holds 104 bytes.
+// address holds 104 bytes. A channel's rendezvous binds the same kind of
+// socket the same way (channel.cpp).
 int at_name(kal_dir base, const char* name, kal_uintptr len, bool listen, kal_uintptr& out) {
     const int dir = okm::unpack(base.h);
     if (dir < 0 || len == 0 || len > 103 || !okm::acceptable(name, len)) return kal_err_invalid;
@@ -90,18 +91,18 @@ int at_name(kal_dir base, const char* name, kal_uintptr len, bool listen, kal_ui
     if (out == 0) { okm::sys(okm::nr_close, fd); return kal_err_no_memory; }
     return kal_ok;
 }
-}  // namespace
+}  // namespace okm
 
 extern "C" {
 
 int kal_net_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_net_listener* out) {
     if (out == nullptr) return kal_err_invalid;
-    return at_name(base, name, len, true, out->h);
+    return okm::at_name(base, name, len, true, out->h);
 }
 
 int kal_net_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_net_conn* out) {
     if (out == nullptr) return kal_err_invalid;
-    return at_name(base, name, len, false, out->h);
+    return okm::at_name(base, name, len, false, out->h);
 }
 
 int kal_net_connect(const kal_endpoint* to, kal_net_conn* out) {
