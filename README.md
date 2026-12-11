@@ -31,6 +31,16 @@ started program call `setsid` instead of `setpgid`. A terminal among its streams
 before anything is started (clause 7.21). `tests/openkal_0_27.cpp` drives both on a
 pseudo-terminal that is the controlling terminal of a session the test makes.
 
+**A channel that carries handles** (`openkal.channel`, clause 7.22). This system has
+no local socket that keeps message boundaries and also reports its peer's end, so a
+channel is a pair of local stream sockets and each message is framed here: its
+length, its handle count and each handle's kind, then its bytes, written by one
+`sendmsg` with the descriptors (`SCM_RIGHTS`) attached. A message that does not fit
+is measured with a peek that takes neither bytes nor descriptors, and stays. Each
+socket has `SO_NOSIGPIPE`, so a send to a peer that has gone reports it instead of
+ending the program. `KAL_PROCESS_PROP_UNIT_HELD` is not claimed: a unit is a process
+group, which a member may leave. Observed across a start in `tests/openkal_0_27.cpp`.
+
 ## Observable process units
 
 The process interface provides the OpenKal 0.24 declared-unit operations.
