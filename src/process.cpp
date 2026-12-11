@@ -358,6 +358,27 @@ struct vector {
 constexpr okm_long nr_fchdir = 13;
 // openkal 0.11: the unit a started program joins.
 constexpr okm_long nr_setpgid = 82;
+// openkal 0.27: a session of its own, and the terminal's foreground group.
+constexpr okm_long nr_setsid = 147;
+constexpr okm_long nr_getpgid = 151;
+// _IOR('t', 19, struct termios), _IOR('t', 119, int) and _IOW('t', 118, int).
+constexpr okm_long tiocgeta  = 0x40000000L | (72L << 16) | ('t' << 8) | 19;
+constexpr okm_long tiocgpgrp = 0x40000000L | (4L << 16) | ('t' << 8) | 119;
+constexpr okm_long tiocspgrp = 0x80000000L | (4L << 16) | ('t' << 8) | 118;
+bool is_terminal(okm_long fd) {
+    unsigned char t[72];
+    return !okm::failed(okm::sys(okm::nr_ioctl, fd, tiocgeta, reinterpret_cast<okm_long>(t)));
+}
+// Sets the foreground group of the terminal at `fd' with SIGTTOU held, which a
+// process outside the foreground would otherwise be stopped by.
+okm_long set_foreground(okm_long fd, int group) {
+    unsigned int ttou = 1u << (22 - 1), previous = 0;
+    okm::sys(okm::nr_sigprocmask, 1 /* SIG_BLOCK */, reinterpret_cast<okm_long>(&ttou),
+             reinterpret_cast<okm_long>(&previous));
+    const okm_long r = okm::sys(okm::nr_ioctl, fd, tiocspgrp, reinterpret_cast<okm_long>(&group));
+    okm::sys(okm::nr_sigprocmask, 3 /* SIG_SETMASK */, reinterpret_cast<okm_long>(&previous), 0);
+    return r;
+}
 
 // --- reporting a replacement that failed -----------------------------------
 //
@@ -837,7 +858,24 @@ int kal_process_spawn(const kal_spawn* how,
     constexpr kal_uintptr nulls = KAL_SPAWN_NULL_IN | KAL_SPAWN_NULL_OUT | KAL_SPAWN_NULL_ERR;
     constexpr kal_uintptr preferences = KAL_SPAWN_RESOURCES_BALANCED | KAL_SPAWN_RESOURCES_PERFORMANCE
                                       | KAL_SPAWN_RESOURCES_ECONOMY;
-    if (how->flags & ~(nulls | preferences | KAL_SPAWN_CONFINE)) return kal_err_not_supported;
+    if (how->flags & ~(nulls | preferences | KAL_SPAWN_CONFINE | KAL_SPAWN_FOREGROUND | KAL_SPAWN_NO_TERMINAL))
+        return kal_err_not_supported;
+    // THE TERMINAL'S FOREGROUND AND NONE AT ALL (0.27, clauses 7.20 and 7.21).
+    const bool foreground = (how->flags & KAL_SPAWN_FOREGROUND) != 0;
+    const bool no_terminal = (how->flags & KAL_SPAWN_NO_TERMINAL) != 0;
+    if (foreground && how->job == nullptr) return kal_err_invalid;
+    if (no_terminal) {
+        if (foreground) return kal_err_invalid;
+        if (how->job != nullptr && how->job->h != 0) return kal_err_invalid;
+        const kal_uintptr null_at[3] = { KAL_SPAWN_NULL_IN, KAL_SPAWN_NULL_OUT, KAL_SPAWN_NULL_ERR };
+        const kal_uintptr given[3] = { streams ? streams->in.h : 0, streams ? streams->out.h : 0,
+                                       streams ? streams->err.h : 0 };
+        for (int i = 0; i < 3; ++i) {
+            if (how->flags & null_at[i]) continue;
+            if (is_terminal(given[i] != 0 ? static_cast<okm_long>(given[i]) : i)) return kal_err_invalid;
+        }
+    }
+    const int caller_group = static_cast<int>(okm::sys(nr_getpgid, 0));
     // ONE PREFERENCE (0.23).
     const kal_uintptr preference = how->flags & preferences;
     if ((preference & (preference - 1)) != 0) return kal_err_invalid;
@@ -1043,7 +1081,18 @@ int kal_process_spawn(const kal_spawn* how,
             for (;;) { }
         }
 
-        if (unit) okm::sys(nr_setpgid, 0, join);
+        // WITHOUT A CONTROLLING TERMINAL (openkal 0.27, clause 7.21): a session
+        // of its own, whose group is the new unit when one was asked for.
+        if (no_terminal) okm::sys(nr_setsid);
+        else if (unit) okm::sys(nr_setpgid, 0, join);
+        // THE TERMINAL'S FOREGROUND, given here before the program runs
+        // (openkal 0.27, clause 7.20), where the caller's group holds it.
+        if (foreground) {
+            int holder = 0;
+            if (!okm::failed(okm::sys(okm::nr_ioctl, 0, tiocgpgrp, reinterpret_cast<okm_long>(&holder)))
+                && holder == caller_group)
+                set_foreground(0, static_cast<int>(okm::sys(nr_getpgid, 0)));
+        }
 
         // SIGPIPE AS THIS PROGRAM WAS STARTED WITH, not as this implementation
         // set it for its own writes (env.cpp): an ignore would outlive `execve'.
@@ -1351,6 +1400,30 @@ int kal_process_job_enter(kal_job* j) {
     return kal_ok;
 }
 
+// THE TERMINAL'S FOREGROUND, GIVEN OR TAKEN BACK (openkal 0.27, clause 7.20),
+// read from the terminal and the groups as they are. Never from a program that
+// is running: given only where this program's group holds it, taken back only
+// from a group with no member left.
+int kal_process_job_foreground(kal_stream terminal, const kal_job* unit) {
+    const okm_long fd = static_cast<okm_long>(terminal.h);
+    if (!is_terminal(fd)) return kal_err_invalid;
+    int holder = 0;
+    if (okm::failed(okm::sys(okm::nr_ioctl, fd, tiocgpgrp, reinterpret_cast<okm_long>(&holder))))
+        return kal_err_permission;
+    const int own = static_cast<int>(okm::sys(nr_getpgid, 0));
+    int to = own;
+    if (unit != nullptr) {
+        if (holder != own) return kal_err_permission;
+        to = static_cast<int>(unit->h);
+    } else {
+        if (holder == own) return kal_ok;
+        if (okm::sys(okm::nr_kill, -static_cast<okm_long>(holder), 0) != -okm::e_srch)
+            return kal_err_permission;
+    }
+    const okm_long r = set_foreground(fd, to);
+    return okm::failed(r) ? okm::translate(r) : kal_ok;
+}
+
 // Every program in the unit, including ones never held as a handle.
 //
 // A group is named by a process identifier, and those are reused: once the
@@ -1438,6 +1511,7 @@ kal_uintptr kal_process_props(void) { return (units_observable() ? KAL_PROCESS_P
   | KAL_PROCESS_PROP_JOB | KAL_PROCESS_PROP_JOB_USAGE | KAL_PROCESS_PROP_JOB_LIMIT_SUPERVISED
   | KAL_PROCESS_PROP_OPEN_ID
   | KAL_PROCESS_PROP_NULL_STREAMS
+  | KAL_PROCESS_PROP_FOREGROUND | KAL_PROCESS_PROP_NO_TERMINAL
   | KAL_PROCESS_PROP_CONFINE
 #if defined(__aarch64__)
   // AND IT AGREES WITH `kal_process_stop_requested', WHICH IS A REQUIREMENT

@@ -5,16 +5,31 @@ written on the kernel's own calls.
 
 ```toml
 [dependencies]
-openkal = "0.26.2"
+openkal = "0.27.0"
 
 [target.'cfg(os = "macos")'.dependencies]
-openkal-macos = "0.24.3"
+openkal-macos = "0.25.0"
 ```
 
 Its purpose is as much to test the specification as to be used. A specification
 satisfied only by the system it was written against has not been shown to be
 portable, however many programs that system hosts; a second implementation on a
 different system is what turns the claim into an observation.
+
+## What 0.25 adds (openkal 0.27)
+
+**A unit in the terminal's foreground.** With `KAL_SPAWN_FOREGROUND` the started
+program, in the process group that is its unit, sets the terminal's foreground group
+to its own before it replaces itself, where the caller's group holds it, with
+`SIGTTOU` held. `kal_process_job_foreground` gives the foreground to a unit where the
+caller's group holds it and takes it back where the group holding it has no member
+left (`kill(-group, 0)` is `ESRCH`); nothing is kept between the two (clause 7.20).
+
+**A program without a controlling terminal.** `KAL_SPAWN_NO_TERMINAL` makes the
+started program call `setsid` instead of `setpgid`. A terminal among its streams
+(`TIOCGETA` answers on it), a foreground beside it and a unit that exists are refused
+before anything is started (clause 7.21). `tests/openkal_0_27.cpp` drives both on a
+pseudo-terminal that is the controlling terminal of a session the test makes.
 
 ## Observable process units
 
