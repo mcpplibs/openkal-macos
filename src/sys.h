@@ -270,7 +270,7 @@ struct kpollfd { int fd; short events; short revents; };
 
 // --- error values, as this kernel returns them -------------------------------
 enum : int {
-    e_perm = 1, e_noent = 2, e_intr = 4, e_io = 5, e_2big = 7, e_noexec = 8, e_badf = 9,
+    e_perm = 1, e_noent = 2, e_srch = 3, e_intr = 4, e_io = 5, e_2big = 7, e_noexec = 8, e_badf = 9,
     e_child = 10,
     e_again = 35, e_nomem = 12, e_acces = 13, e_fault = 14, e_busy = 16,
     e_exist = 17, e_xdev = 18, e_nodev = 19, e_notdir = 20, e_isdir = 21,

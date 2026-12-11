@@ -22,7 +22,9 @@ kal_u64 kal_interfaces(void) {
          | KAL_IFACE_PROF     | KAL_IFACE_DEBUG
          // openkal.secret (0.24.3, openkal 0.26.2): the user's keychain,
          // through the system's own tool (secret.cpp).
-         | KAL_IFACE_SECRET;
+         | KAL_IFACE_SECRET
+         // 0.24.4 (openkal 0.26.3): a channel that carries handles (channel.cpp).
+         | KAL_IFACE_CHANNEL;
 }
 
 }

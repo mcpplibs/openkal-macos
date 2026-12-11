@@ -1,7 +1,7 @@
 [package]
 namespace   = "mcpplibs"
 name        = "openkal-macos"
-version     = "0.24.3"
+version     = "0.24.4"
 description = "An implementation of openkal for macOS, written on the kernel's own calls. Its purpose is as much to test the specification as to be used."
 license     = "Apache-2.0"
 
@@ -59,11 +59,13 @@ provides-interfaces = [
     "openkal.prof",
     "openkal.debug",
     "openkal.secret",
+    "openkal.channel",
 ]
 
 [dependencies]
-# Every patch release of the specification's minor version (openkal clause 8).
-openkal = "^0.26.2"
+# Every patch release of the specification's minor version from the one that
+# declares openkal.channel (0.26.3), which this package provides (clause 8).
+openkal = "^0.26.3"
 
 [build]
 # The flags are attached to this package's own sources rather than to the whole
@@ -121,3 +123,5 @@ standalone = { defines = ["OKM_STANDALONE"] }
 # copy does as a `child'.
 [dev-dependencies]
 mcpplibs.mtest = "0.5.2"
+# mtest reaches mcpplibs.os, whose split branch carries the wrappers of openkal 0.26.3.
+mcpplibs.os = { git = "https://github.com/mcpplibs/os.git", branch = "eco/split" }
