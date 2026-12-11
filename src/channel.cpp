@@ -27,7 +27,8 @@ int at_name(kal_dir base, const char* name, kal_uintptr len, bool listen, kal_ui
 namespace {
 
 constexpr okm_long nr_recvmsg = 27, nr_sendmsg = 28, nr_socketpair = 135;
-constexpr okm_long af_unix = 1, scm_rights = 1, so_type = 0x1008, so_nosigpipe = 0x1022;
+constexpr okm_long af_unix = 1, scm_rights = 1, so_type = 0x1008, so_nosigpipe = 0x1022,
+                   so_sndbuf = 0x1001, so_rcvbuf = 0x1002;
 constexpr okm_long msg_peek = 0x2, msg_ctrunc = 0x20, msg_waitall = 0x40;
 
 constexpr kal_uintptr kMaxBytes = 65536;
@@ -94,11 +95,21 @@ kal_uintptr handle_of(kal_uintptr kind, int fd) {
     return kind == KAL_CARRY_STREAM ? static_cast<kal_uintptr>(fd) : okm::pack(fd);
 }
 
+// Each end is close-on-exec and sends no signal; and its buffers hold one message
+// of the limit, header and all, so a message the limit admits is taken by an
+// empty channel at once, as a packet socket elsewhere takes it: a local stream
+// socket here starts with a few kilobytes. A system that grants less keeps what
+// it grants; sending then waits for the reader, as it may.
 bool prepare(int fd) {
     const int one = 1;
-    return !okm::failed(okm::sys(okm::nr_fcntl, fd, okm::f_setfd, okm::fd_cloexec))
-        && !okm::failed(okm::sys(okm::nr_setsockopt, fd, okm::sol_socket, so_nosigpipe,
-                                 reinterpret_cast<okm_long>(&one), sizeof one));
+    const int room = static_cast<int>(2 * (sizeof(kal_u32) * (2 + kMaxHandles) + kMaxBytes));
+    if (okm::failed(okm::sys(okm::nr_fcntl, fd, okm::f_setfd, okm::fd_cloexec))
+        || okm::failed(okm::sys(okm::nr_setsockopt, fd, okm::sol_socket, so_nosigpipe,
+                                reinterpret_cast<okm_long>(&one), sizeof one)))
+        return false;
+    okm::sys(okm::nr_setsockopt, fd, okm::sol_socket, so_sndbuf, reinterpret_cast<okm_long>(&room), sizeof room);
+    okm::sys(okm::nr_setsockopt, fd, okm::sol_socket, so_rcvbuf, reinterpret_cast<okm_long>(&room), sizeof room);
+    return true;
 }
 
 }  // namespace
