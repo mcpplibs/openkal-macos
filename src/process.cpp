@@ -358,7 +358,7 @@ struct vector {
 constexpr okm_long nr_fchdir = 13;
 // openkal 0.11: the unit a started program joins.
 constexpr okm_long nr_setpgid = 82;
-// openkal 0.27: a session of its own, and the terminal's foreground group.
+// openkal 0.26.3: a session of its own, and the terminal's foreground group.
 constexpr okm_long nr_setsid = 147;
 constexpr okm_long nr_getpgid = 151;
 // _IOR('t', 19, struct termios), _IOR('t', 119, int) and _IOW('t', 118, int).
@@ -860,7 +860,7 @@ int kal_process_spawn(const kal_spawn* how,
                                       | KAL_SPAWN_RESOURCES_ECONOMY;
     if (how->flags & ~(nulls | preferences | KAL_SPAWN_CONFINE | KAL_SPAWN_FOREGROUND | KAL_SPAWN_NO_TERMINAL))
         return kal_err_not_supported;
-    // THE TERMINAL'S FOREGROUND AND NONE AT ALL (0.27, clauses 7.20 and 7.21).
+    // THE TERMINAL'S FOREGROUND AND NONE AT ALL (0.26.3, clauses 7.20 and 7.21).
     const bool foreground = (how->flags & KAL_SPAWN_FOREGROUND) != 0;
     const bool no_terminal = (how->flags & KAL_SPAWN_NO_TERMINAL) != 0;
     if (foreground && how->job == nullptr) return kal_err_invalid;
@@ -1081,12 +1081,12 @@ int kal_process_spawn(const kal_spawn* how,
             for (;;) { }
         }
 
-        // WITHOUT A CONTROLLING TERMINAL (openkal 0.27, clause 7.21): a session
+        // WITHOUT A CONTROLLING TERMINAL (openkal 0.26.3, clause 7.21): a session
         // of its own, whose group is the new unit when one was asked for.
         if (no_terminal) okm::sys(nr_setsid);
         else if (unit) okm::sys(nr_setpgid, 0, join);
         // THE TERMINAL'S FOREGROUND, given here before the program runs
-        // (openkal 0.27, clause 7.20), where the caller's group holds it.
+        // (openkal 0.26.3, clause 7.20), where the caller's group holds it.
         if (foreground) {
             int holder = 0;
             if (!okm::failed(okm::sys(okm::nr_ioctl, 0, tiocgpgrp, reinterpret_cast<okm_long>(&holder)))
@@ -1400,7 +1400,7 @@ int kal_process_job_enter(kal_job* j) {
     return kal_ok;
 }
 
-// THE TERMINAL'S FOREGROUND, GIVEN OR TAKEN BACK (openkal 0.27, clause 7.20),
+// THE TERMINAL'S FOREGROUND, GIVEN OR TAKEN BACK (openkal 0.26.3, clause 7.20),
 // read from the terminal and the groups as they are. Never from a program that
 // is running: given only where this program's group holds it, taken back only
 // from a group with no member left.

@@ -1,4 +1,4 @@
-// What openkal-macos 0.25 does for openkal 0.27, as this kernel does it.
+// What openkal-macos 0.24.4 does for openkal 0.26.3, as this kernel does it.
 //
 // A UNIT IN THE TERMINAL'S FOREGROUND (clause 7.20): a program started into a
 // unit of its own with KAL_SPAWN_FOREGROUND holds the foreground of its terminal
