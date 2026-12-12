@@ -9,8 +9,8 @@ void kal_close(kal_handle h) {
     switch (h.kind) {
         case KAL_KIND_DIR:          okm_fs_close_dir(kal_dir{ h.h }); return;
         case KAL_KIND_FILE:         okm_fs_close_file(kal_file{ h.h }); return;
-        case KAL_KIND_LINK:         okm_net_close(kal_link{ okm::link_word(h.h) }); return;
-        case KAL_KIND_LISTENER:     okm_net_close_listener(kal_listener{ okm::link_word(h.h) }); return;
+        case KAL_KIND_CONN:         okm_net_close(kal_conn{ okm::conn_word(h.h) }); return;
+        case KAL_KIND_LISTENER:     okm_net_close_listener(kal_listener{ okm::conn_word(h.h) }); return;
         case KAL_KIND_PROCESS:      okm_process_close(kal_process{ h.h }); return;
         case KAL_KIND_JOB:          okm_job_close(kal_job{ h.h }); return;
         case KAL_KIND_SECRET:       okm_secret_close(kal_secret_store{ h.h }); return;
@@ -23,7 +23,7 @@ void kal_close(kal_handle h) {
 kal_stream kal_stream_of(kal_handle h) {
     switch (h.kind) {
         case KAL_KIND_FILE:         return okm_fs_stream(kal_file{ h.h });
-        case KAL_KIND_LINK:         return okm_net_stream(kal_link{ okm::link_word(h.h) });
+        case KAL_KIND_CONN:         return okm_net_stream(kal_conn{ okm::conn_word(h.h) });
         case KAL_KIND_STREAM:
         case KAL_KIND_STREAM_OWNED: return kal_stream{ h.h };
         default:                    return kal_stream{ ~kal_uintptr{0} };   // every operation on it is invalid

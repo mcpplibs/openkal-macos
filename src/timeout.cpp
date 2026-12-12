@@ -123,14 +123,14 @@ kal_intptr kal_timeout_write(kal_stream s, const void* buf, kal_uintptr len, kal
 // A stream is borrowed and carries no generation. The four call sites divide
 // exactly along that line, and the two that were wrong were the two that had a
 // borrowed handle in hand.
-int kal_timeout_accept(kal_listener l, kal_u64 ns, kal_link* out) {
+int kal_timeout_accept(kal_listener l, kal_u64 ns, kal_conn* out) {
     if (out == nullptr) return kal_err_invalid;
-    const int fd = okm::unpack(okm::link_word(l.h));
+    const int fd = okm::unpack(okm::conn_word(l.h));
     if (fd < 0) return kal_err_invalid;
 
     if (const int rc = await(fd, static_cast<short>(okm::poll_in), ns); rc != kal_ok)
         return rc;
-    return kal_link_accept(l, out);   // the listener's shape is the link's
+    return kal_conn_accept(l, out);   // the listener's shape is the connection's
 }
 
 kal_intptr kal_timeout_recv_from(kal_datagram d, void* buf, kal_uintptr len,

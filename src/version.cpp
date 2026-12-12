@@ -14,7 +14,7 @@ kal_u64 kal_interfaces(void) {
     return KAL_IFACE_ABORT  | KAL_IFACE_STREAM   | KAL_IFACE_MEMORY
          | KAL_IFACE_ENV    | KAL_IFACE_TIME     | KAL_IFACE_RANDOM
          | KAL_IFACE_FS     | KAL_IFACE_PROCESS  | KAL_IFACE_TASK
-         | KAL_IFACE_EXEC   | KAL_IFACE_TERMINAL | KAL_IFACE_LINK
+         | KAL_IFACE_EXEC   | KAL_IFACE_TERMINAL | KAL_IFACE_CONN
          | KAL_IFACE_DATAGRAM | KAL_IFACE_SPACE  | KAL_IFACE_TIMEOUT
          | KAL_IFACE_MAP      | KAL_IFACE_REGION
          // openkal.prof and openkal.debug for a program of this environment
@@ -39,7 +39,7 @@ kal_uintptr kal_props(kal_u64 iface) {
     if (iface == KAL_IFACE_DATAGRAM) return okm_datagram_props();
     // A link reaches an address, and a local stream carries descriptors beside its bytes
     // (SCM_RIGHTS), the convention this system's programs share.
-    if (iface == KAL_IFACE_LINK)     return okm_net_props() | KAL_LINK_PROP_ADDRESS | KAL_LINK_PROP_STREAM_HANDLES;
+    if (iface == KAL_IFACE_CONN)     return okm_net_props() | KAL_CONN_PROP_ADDRESS | KAL_CONN_PROP_STREAM_HANDLES;
     return 0;
 }
 

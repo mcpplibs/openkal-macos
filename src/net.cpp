@@ -2,7 +2,7 @@
 #include "internal.h"
 #include "handle.h"
 #include "endpoint.h"
-#include <openkal/link.h>
+#include <openkal/conn.h>
 
 // openkal.net upon this kernel's socket calls.
 //
@@ -27,7 +27,7 @@
 
 namespace {
 
-int fd_of(kal_link c)     { return okm::unpack(c.h); }
+int fd_of(kal_conn c)     { return okm::unpack(c.h); }
 int fd_of(kal_listener l) { return okm::unpack(l.h); }
 
 void close_on_exec(okm_long fd) {
@@ -101,12 +101,12 @@ int okm_net_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_liste
     return okm::at_name(base, name, len, true, out->h);
 }
 
-int okm_net_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_link* out) {
+int okm_net_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_conn* out) {
     if (out == nullptr) return kal_err_invalid;
     return okm::at_name(base, name, len, false, out->h);
 }
 
-int okm_net_connect(const kal_endpoint* to, kal_link* out) {
+int okm_net_connect(const kal_endpoint* to, kal_conn* out) {
     if (to == nullptr || out == nullptr) return kal_err_invalid;
     const okm_long family = okm::family_of(*to);
     if (family < 0) return kal_err_invalid;
@@ -182,7 +182,7 @@ int okm_net_listen(const kal_endpoint* local, kal_listener* out) {
     return kal_ok;
 }
 
-int okm_net_accept(kal_listener l, kal_link* out) {
+int okm_net_accept(kal_listener l, kal_conn* out) {
     if (out == nullptr) return kal_err_invalid;
     const int fd = fd_of(l);
     if (fd < 0) return kal_err_invalid;
@@ -198,18 +198,18 @@ int okm_net_accept(kal_listener l, kal_link* out) {
     }
 }
 
-kal_stream okm_net_stream(kal_link c) {
+kal_stream okm_net_stream(kal_conn c) {
     // The bare descriptor, for the reason okm_fs_stream gives: openkal.stream's
     // operations take whatever the environment's transfer calls take, and a
     // packed word is not that.
     return kal_stream{ okm::stream_word(c.h) };
 }
 
-int okm_net_peer(kal_link c, kal_endpoint* out) {
+int okm_net_peer(kal_conn c, kal_endpoint* out) {
     return report_address(okm::nr_getpeername, fd_of(c), out);
 }
 
-int okm_net_local(kal_link c, kal_endpoint* out) {
+int okm_net_local(kal_conn c, kal_endpoint* out) {
     return report_address(okm::nr_getsockname, fd_of(c), out);
 }
 
@@ -217,7 +217,7 @@ int okm_net_listener_local(kal_listener l, kal_endpoint* out) {
     return report_address(okm::nr_getsockname, fd_of(l), out);
 }
 
-int okm_net_shutdown(kal_link c, int direction) {
+int okm_net_shutdown(kal_conn c, int direction) {
     const int fd = fd_of(c);
     if (fd < 0) return kal_err_invalid;
 
@@ -238,12 +238,12 @@ int okm_net_shutdown(kal_link c, int direction) {
     return kal_ok;
 }
 
-void okm_net_close(kal_link c) { okm::release(c.h); }
+void okm_net_close(kal_conn c) { okm::release(c.h); }
 
 void okm_net_close_listener(kal_listener l) { okm::release(l.h); }
 
 // Both positions hold on this kernel: it speaks IPv6 and its `shutdown' ends
 // transfer in one direction while the other continues.
-kal_uintptr okm_net_props(void) { return KAL_LINK_PROP_IPV6 | KAL_LINK_PROP_HALFCLOSE; }
+kal_uintptr okm_net_props(void) { return KAL_CONN_PROP_IPV6 | KAL_CONN_PROP_HALFCLOSE; }
 
 }  // extern "C"

@@ -23,7 +23,7 @@ import openkal.env;
 import openkal.fs;
 import openkal.process;
 import openkal.stream;
-import openkal.link;
+import openkal.conn;
 import openkal.version;
 import mcpplibs.mtest;
 
@@ -126,16 +126,16 @@ child no_tty{"no-tty", [](std::vector<std::string>) {
 // Takes its input as a message link, receives a stream with a message, and writes the
 // answer through the stream it was given (clause 7.22).
 child channel_echo{"channel-echo", [](std::vector<std::string>) {
-    const auto ch = kal::link::adopt(kal_stdin(), kal::link::messages_with_handles);
+    const auto ch = kal::conn::adopt(kal_stdin(), kal::conn::messages_with_handles);
     if (ch.e != kal_ok) return 41;
     char buf[16];
     kal_handle got[1]{};
     kal_message m{ sizeof(kal_message), buf, sizeof buf, got, 1 };
-    if (kal_link_receive(ch.l, &m) != kal_ok) return 42;
+    if (kal_conn_recv(ch.c, &m) != kal_ok) return 42;
     if (m.len != 4 || m.count != 1 || got[0].kind != kal::kind::stream_owned) return 43;
     if (kal_stream_write(kal_stream_of(got[0]), "pong", 4) != 4) return 44;
     kal_close(got[0]);
-    kal::link::close(ch.l);
+    kal::conn::close(ch.c);
     return 0;
 }};
 
@@ -144,23 +144,23 @@ UTest openkal_0_27_test{"openkal_0_27", [] {
 
     // A message link across a start (clause 7.22; openkal.channel until openkal 0.27).
     {
-        expect(kal::provides(kal::iface::link)) << "openkal.link is provided";
+        expect(kal::provides(kal::iface::conn)) << "openkal.conn is provided";
         expect((kal_props(kal::iface::process.bits) & kal::process::unit_held.bits) == 0)
             << "a unit is a process group here, which a member may leave: KAL_PROCESS_PROP_UNIT_HELD is not claimed";
-        const auto pair = kal::link::pair(kal::link::messages_with_handles);
+        const auto pair = kal::conn::pair(kal::conn::messages_with_handles);
         expect(fatal(pair.e == kal_ok)) << "a pair is made";
-        const kal_link a = pair.a, b = pair.b;
-        const kal_spawn_streams given{ kal::link::stream_of(b), {0}, {0} };
+        const kal_conn a = pair.a, b = pair.b;
+        const kal_spawn_streams given{ kal::conn::stream_of(b), {0}, {0} };
         kal_process q{};
         expect(fatal(start("channel-echo", (kal::process::null_out_flag | kal::process::null_err_flag).bits,
                            nullptr, &given, q) == kal_ok)) << "a program is started with a link for its input";
-        kal::link::close(b);
+        kal::conn::close(b);
         kal_stream mine{}, theirs{};
         expect(fatal(kal_process_pipe(&mine, &theirs) == kal_ok));
         kal_handle sent{ kal::kind::stream_owned, theirs.h };
         kal_message m{ sizeof(kal_message), const_cast<char*>("ping"), 4, &sent, 1 };
         kal_uintptr wrote = 0;
-        expect(kal_link_send(a, &m, &wrote) == kal_ok) << "a stream is sent to it on the link";
+        expect(kal_conn_send(a, &m, &wrote) == kal_ok) << "a stream is sent to it on the link";
         kal::process::close_pipe(theirs);
         char answer[8] = {};
         const kal_intptr n = kal_stream_read(mine, answer, sizeof answer);
@@ -168,7 +168,7 @@ UTest openkal_0_27_test{"openkal_0_27", [] {
             << "the started program took its input as the link and answered through the stream it received";
         expect(finish(q) == 0) << "and it ended well";
         kal::process::close_pipe(mine);
-        kal::link::close(a);
+        kal::conn::close(a);
     }
     expect((kal_props(kal::iface::process.bits) & kal::process::foreground.bits) != 0) << "KAL_PROCESS_PROP_FOREGROUND is claimed";
     expect((kal_props(kal::iface::process.bits) & kal::process::no_terminal.bits) != 0) << "KAL_PROCESS_PROP_NO_TERMINAL is claimed";
