@@ -28,7 +28,7 @@ on:
 env:
   MCPP_SOURCE_REF: ${{ github.event.inputs.mcpp_ref || vars.MCPP_SOURCE_REF }}
   MCPP_VERSION: 2026.11.14.1
-  XLINGS_VERSION: v2026.10.26.1
+  XLINGS_VERSION: v2026.12.5.3
   # The mtest engine the runs are reported with: the conformance suite's cases
   # (tools/run-conformance.sh with MTEST set) and `mcpp test`'s store (target/mtest).
   MTEST_VERSION: 0.5.2
@@ -539,9 +539,11 @@ jobs:
     timeout-minutes: 45
     # The platform release groups the openkal this package requires: 0.28.0
     # named openkal 0.25.3 and was refused since 0.24.0 asks for ^0.26.0.
-    # 0.32.1 names 0.26.0 and needs mcpp 2026.11.17.1 or later.
+    # 0.32.1 names 0.26.0 and needs mcpp 2026.11.17.1 or later; a group's own tools
+    # (openkal-tools' okld) are built with the group from mcpp 2026.12.12.1, and before
+    # it they met the newest openkal-linux's surface, which their hash could not hold.
     env:
-      MCPP_VERSION: 2026.11.27.1
+      MCPP_VERSION: 2026.12.12.1
     steps:
       - uses: actions/checkout@v4
         with: { path: openkal-macos }
