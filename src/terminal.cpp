@@ -59,6 +59,10 @@ constexpr okm_ulong t_igncr  = 0x00000080u;
 constexpr okm_ulong t_icrnl  = 0x00000100u;
 constexpr okm_ulong kAlters  = t_istrip | t_inlcr | t_igncr | t_icrnl;
 constexpr unsigned  v_min = 16, v_time = 17;
+// The mechanism by which this kernel alters output on its way (with ONLCR, every
+// line feed written becomes a carriage return and a line feed); oflag.
+// KAL_TERM_PASS_OUTPUT (openkal 0.26.4) is it off, every other output flag kept.
+constexpr okm_ulong t_opost  = 0x00000001u;
 
 // KAL_TERM_PASS_CONTROL IS READ FROM THREE FLAGS AND NOT FROM ISIG. The
 // position states that the environment reserves NO keystroke, so it is set only
@@ -75,6 +79,7 @@ kal_uintptr mode_of(const oktermios& t) {
     if ((t.lflag & (t_isig | t_iexten)) == 0 &&
         (t.iflag & t_ixon) == 0)   m |= KAL_TERM_PASS_CONTROL;
     if ((t.iflag & kAlters) == 0)  m |= KAL_TERM_PASS_INPUT;
+    if ((t.oflag & t_opost) == 0)  m |= KAL_TERM_PASS_OUTPUT;
     // This system's terminals obey ECMA-48 whatever is asked (0.17).
     m |= KAL_TERM_SEQUENCES;
     return m;
@@ -138,6 +143,14 @@ int kal_terminal_set_mode(kal_stream s, kal_uintptr mode) {
     if (((mode ^ in_effect) & KAL_TERM_PASS_INPUT) != 0) {
         if ((mode & KAL_TERM_PASS_INPUT) != 0) t.iflag &= ~kAlters;
         else                                   t.iflag |=  t_icrnl;
+    }
+
+    // What is written, by the same rule (openkal 0.26.4): one flag turns the
+    // kernel's processing of output off, and every flag it governs is kept for
+    // when it is turned on again.
+    if (((mode ^ in_effect) & KAL_TERM_PASS_OUTPUT) != 0) {
+        if ((mode & KAL_TERM_PASS_OUTPUT) != 0) t.oflag &= ~t_opost;
+        else                                    t.oflag |=  t_opost;
     }
 
     // AND A MODE IS NOT A WAY TO END THE INPUT. With line assembly off, how
