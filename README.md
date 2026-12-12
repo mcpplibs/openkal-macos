@@ -5,16 +5,24 @@ written on the kernel's own calls.
 
 ```toml
 [dependencies]
-openkal = "0.26.3"
+openkal = "0.26.4"
 
 [target.'cfg(os = "macos")'.dependencies]
-openkal-macos = "0.24.4"
+openkal-macos = "0.24.5"
 ```
 
 Its purpose is as much to test the specification as to be used. A specification
 satisfied only by the system it was written against has not been shown to be
 portable, however many programs that system hosts; a second implementation on a
 different system is what turns the claim into an observation.
+
+## What 0.24.5 adds (openkal 0.26.4)
+
+`KAL_TERM_PASS_OUTPUT`: what a program writes reaches the display as written. The kernel's
+processing of output (`OPOST`) is off while the position is set, and every flag it governs
+(`ONLCR` among them) is kept for when it is on again; the mode word reports it from the same
+flag. A session that relays the terminal its command runs on needs it. The terminal suite
+observes the byte through a pseudo terminal.
 
 ## What 0.24.4 adds (openkal 0.26.3)
 
