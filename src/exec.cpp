@@ -1,4 +1,5 @@
 #include "sys.h"
+#include "internal.h"
 #include "handle.h"
 #include <openkal/exec.h>
 #include <openkal/map.h>
@@ -316,7 +317,7 @@ void kal_exec_free(void* p, kal_uintptr size) {
 // the interface separates the two states; a caller that must change published
 // bytes reserves a second region and abandons the first, which is what the
 // header says a zero in that position means.
-kal_uintptr kal_exec_props(void) {
+kal_uintptr okm_exec_props(void) {
     return available() ? KAL_EXEC_PROP_AVAILABLE | KAL_EXEC_PROP_FILE | KAL_EXEC_PROP_PLACE
                          | KAL_EXEC_PROP_SEAL_FOREVER : 0;
 }

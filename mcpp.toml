@@ -1,7 +1,7 @@
 [package]
 namespace   = "mcpplibs"
 name        = "openkal-macos"
-version     = "0.24.5"
+version     = "0.25.0"
 description = "An implementation of openkal for macOS, written on the kernel's own calls. Its purpose is as much to test the specification as to be used."
 license     = "Apache-2.0"
 
@@ -50,7 +50,7 @@ provides-interfaces = [
     "openkal.task",
     "openkal.exec",
     "openkal.terminal",
-    "openkal.net",
+    "openkal.link",
     "openkal.datagram",
     "openkal.space",
     "openkal.timeout",
@@ -59,13 +59,12 @@ provides-interfaces = [
     "openkal.prof",
     "openkal.debug",
     "openkal.secret",
-    "openkal.channel",
 ]
 
 [dependencies]
-# Every patch release of the specification's minor version from the one that
-# declares KAL_TERM_PASS_OUTPUT (0.26.4), which this package answers (clause 8).
-openkal = "^0.26.4"
+# Every patch release of the specification's minor version 0.27, the converged
+# surface this package exports (clause 8).
+openkal = { git = "https://github.com/mcpplibs/openkal.git", branch = "eco/converge" }   # "^0.27.0" once released
 
 [build]
 # The flags are attached to this package's own sources rather than to the whole
@@ -123,5 +122,5 @@ standalone = { defines = ["OKM_STANDALONE"] }
 # copy does as a `child'.
 [dev-dependencies]
 mcpplibs.mtest = "0.5.2"
-# mtest reaches mcpplibs.os, whose split branch carries the wrappers of openkal 0.26.3.
-mcpplibs.os = { git = "https://github.com/mcpplibs/os.git", branch = "eco/split" }
+# mtest reaches mcpplibs.os, whose converged line (openkal 0.27) is used until it is released.
+mcpplibs.os = { git = "https://github.com/mcpplibs/os.git", branch = "eco/converge" }

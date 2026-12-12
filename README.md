@@ -5,16 +5,36 @@ written on the kernel's own calls.
 
 ```toml
 [dependencies]
-openkal = "0.26.4"
+openkal = "0.27.0"
 
 [target.'cfg(os = "macos")'.dependencies]
-openkal-macos = "0.24.5"
+openkal-macos = "0.25.0"
 ```
 
 Its purpose is as much to test the specification as to be used. A specification
 satisfied only by the system it was written against has not been shown to be
 portable, however many programs that system hosts; a second implementation on a
 different system is what turns the claim into an observation.
+
+## What 0.25.0 changes (openkal 0.27)
+
+openkal 0.27 converges the surface (its `docs/model.md` is the model, `docs/migration/0.27.md` the
+names), and this implementation follows it; nothing behaves differently.
+
+- **One release and one stream view** (`src/handle.cpp`): `kal_close` and `kal_stream_of` dispatch on
+  the handle's kind. An owned stream (`KAL_KIND_STREAM_OWNED`) is a pipe's end or a stream received.
+- **One enquiry of properties** (`src/version.cpp`): `kal_props(KAL_IFACE_*)`.
+- **`openkal.link`** (`src/link.cpp`). Every shape is a stream socket on this system: a stream is TCP
+  or a local stream socket, a message shape the framed local socket of 0.24.4's channel, the stream with
+  handles a local stream socket with `SCM_RIGHTS` beside its bytes, a received descriptor a file. The
+  socket cannot say which shape it is, so a message-shaped link's word carries one position the packed
+  descriptor never uses (`src/internal.h`); nothing is kept in a table. A message carries a
+  message-shaped link; a stream-shaped one travels as its stream.
+- **A file with no name** (`KAL_OPEN_ANONYMOUS`): a shared memory object whose name is removed as it is
+  made. It is reached by mapping only, and its length is given once.
+- **The pipe** is `kal_process_pipe`, and `KAL_PROCESS_PROP_PIPE`.
+
+The sections below use the names of the openkal each version was written against.
 
 ## What 0.24.5 adds (openkal 0.26.4)
 

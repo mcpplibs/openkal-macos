@@ -15,6 +15,7 @@
 // this interface's, so the loop below turns it into the all-or-nothing
 // `kal_random_fill` promises.
 #include "sys.h"
+#include "internal.h"
 #include <openkal/random.h>
 
 extern "C" int kal_random_fill(void* out, kal_uintptr len) {
@@ -42,4 +43,4 @@ extern "C" int kal_random_fill(void* out, kal_uintptr len) {
 // Neither blocking nor hardware. This kernel's generator is seeded before a
 // process runs, so there is no wait to report; and whether the seed came from a
 // hardware source is not something this backend can observe.
-extern "C" kal_uintptr kal_random_props(void) { return 0; }
+extern "C" kal_uintptr okm_random_props(void) { return 0; }

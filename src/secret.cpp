@@ -53,6 +53,7 @@
 // THE STORE IS THE USER'S, AS THE TOOL KNOWS IT: a put goes to the default
 // keychain; a get and a removal find the pair in the keychains the user lists.
 #include "sys.h"
+#include "internal.h"
 #include "handle.h"
 #include <openkal/secret.h>
 #include <openkal/memory.h>
@@ -270,13 +271,13 @@ int run(const char* const* args, const kal_uintptr* lens, kal_uintptr argc,
     kal_stream in_child{}, in_mine{}, err_mine{}, err_child{};
     if (input != nullptr) {
         // The reading end goes to the tool, the writing end stays here.
-        const int c = kal_process_channel(&in_child, &in_mine);
+        const int c = kal_process_pipe(&in_child, &in_mine);
         if (c != kal_ok) return c;
     }
     if (err != nullptr) {
-        const int c = kal_process_channel(&err_mine, &err_child);
+        const int c = kal_process_pipe(&err_mine, &err_child);
         if (c != kal_ok) {
-            if (input != nullptr) { kal_process_channel_close(in_child); kal_process_channel_close(in_mine); }
+            if (input != nullptr) { okm_pipe_close(in_child); okm_pipe_close(in_mine); }
             return c;
         }
     }
@@ -300,11 +301,11 @@ int run(const char* const* args, const kal_uintptr* lens, kal_uintptr argc,
                                env.items, env.lens, env.count, &streams, &p);
         okm::release(dir.h);
     }
-    if (input != nullptr) kal_process_channel_close(in_child);
-    if (err != nullptr) kal_process_channel_close(err_child);
+    if (input != nullptr) okm_pipe_close(in_child);
+    if (err != nullptr) okm_pipe_close(err_child);
     if (rc != kal_ok) {
-        if (input != nullptr) kal_process_channel_close(in_mine);
-        if (err != nullptr) kal_process_channel_close(err_mine);
+        if (input != nullptr) okm_pipe_close(in_mine);
+        if (err != nullptr) okm_pipe_close(err_mine);
         return rc;
     }
 
@@ -320,7 +321,7 @@ int run(const char* const* args, const kal_uintptr* lens, kal_uintptr argc,
             if (w <= 0) break;   // the tool is gone; its status says why
             at += static_cast<okm_uptr>(w);
         }
-        kal_process_channel_close(in_mine);
+        okm_pipe_close(in_mine);
     }
     // What it says, to its end.
     bool kept = true;
@@ -334,7 +335,7 @@ int run(const char* const* args, const kal_uintptr* lens, kal_uintptr argc,
             if (r <= 0) break;
             err->used += static_cast<okm_uptr>(r);
         }
-        kal_process_channel_close(err_mine);
+        okm_pipe_close(err_mine);
     }
 
     int st = 0, ended_by_environment = 0, waited = kal_ok;
@@ -349,10 +350,10 @@ int run(const char* const* args, const kal_uintptr* lens, kal_uintptr argc,
         // Ended outright: a tool waiting for a person, or stopped, ends at once.
         okm::sys(okm::nr_kill, static_cast<okm_long>(p.h & 0xffffffffu), 9 /* SIGKILL */);
         kal_process_wait(p, &st, &ended_by_environment);
-        kal_process_close(p);
+        okm_process_close(p);
         return expired ? kal_err_again : !kept ? kal_err_no_memory : waited;
     }
-    kal_process_close(p);
+    okm_process_close(p);
     if (ended_by_environment) return kal_err_io;
     *status = st;
     return kal_ok;
@@ -488,7 +489,7 @@ int kal_secret_open(kal_secret_store* out) {
     return kal_err_no_memory;
 }
 
-void kal_secret_close(kal_secret_store s) {
+void okm_secret_close(kal_secret_store s) {
     if (!live(s)) return;
     slot& sl = g_slots[(s.h & ((kal_uintptr{1} << kIndexBits) - 1u)) - 1];
     __atomic_add_fetch(&sl.generation, 1u, __ATOMIC_ACQ_REL);

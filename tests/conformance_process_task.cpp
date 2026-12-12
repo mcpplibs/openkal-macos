@@ -118,7 +118,7 @@ UTest conformance_process_task_test{"conformance_process_task", [] {
                 say(" terminated="); say_num(terminated); say("\n");
             }
             check(status == 0 && terminated == 0, "the status it finished with is reported");
-            kal_process_close(p);
+            kal::process::close(p);
         }
 
         // A program that finishes with a non-zero status is distinguished from
@@ -140,7 +140,7 @@ UTest conformance_process_task_test{"conformance_process_task", [] {
             // while the one above did not.
             check(status == 1 && terminated == 0,
                   "the status of a program that fails is its own and not 127");
-            kal_process_close(q);
+            kal::process::close(q);
         }
 
         // Clause 7.6: the vector is passed unaltered, and argv[0] is the name
@@ -179,7 +179,7 @@ UTest conformance_process_task_test{"conformance_process_task", [] {
             kal_process_wait(r, &status, &terminated);
             check(status == 0 && terminated == 0,
                   "the started program observes the argument vector the caller supplied, unaltered");
-            kal_process_close(r);
+            kal::process::close(r);
         }
 
         // A PROGRAM THAT NEEDS AN INTERPRETER, WHICH openkal-linux COULD NOT
@@ -211,7 +211,7 @@ UTest conformance_process_task_test{"conformance_process_task", [] {
             if (made == kal_ok) {
                 int ms = -1, mt = -1;
                 kal_process_wait(m, &ms, &mt);
-                kal_process_close(m);
+                kal::process::close(m);
             }
             check(made == kal_ok, "a shell makes an executable script to start");
 
@@ -227,7 +227,7 @@ UTest conformance_process_task_test{"conformance_process_task", [] {
                 check(ss == 0 && st2 == 0,
                       "a program that needs an interpreter starts, and runs");
                 say("  interpreter: a #! script started and ran\n");
-                kal_process_close(s);
+                kal::process::close(s);
             } else {
                 check(false, "a program that needs an interpreter starts");
             }
@@ -288,10 +288,10 @@ UTest conformance_process_task_test{"conformance_process_task", [] {
             // states. Nothing below applies --- and the log says which of the two
             // this run was, for the reason given at the observation further down.
             say("  stop-request: declined, and the position is not claimed\n");
-            check((kal_process_props() & kal::macros::KAL_PROCESS_PROP_STOP_REQUESTED_M) == 0,
+            check((kal_props(kal::iface::process.bits) & kal::macros::KAL_PROCESS_PROP_STOP_REQUESTED_M) == 0,
                   "an implementation that answers no word does not claim the position");
         } else {
-            check((kal_process_props() & kal::macros::KAL_PROCESS_PROP_STOP_REQUESTED_M) != 0,
+            check((kal_props(kal::iface::process.bits) & kal::macros::KAL_PROCESS_PROP_STOP_REQUESTED_M) != 0,
                   "an implementation that answers a word claims the position");
             check(*word == 0, "and nothing has asked this program to end yet");
 
@@ -364,7 +364,7 @@ UTest conformance_process_task_test{"conformance_process_task", [] {
 
                     int status = -1, terminated = -1;
                     kal_process_wait(k, &status, &terminated);
-                    kal_process_close(k);
+                    kal::process::close(k);
                 }
             }
         }

@@ -38,7 +38,7 @@ kal_u64 processor_ns() {
     info.self_size = sizeof info;
     const bool ok = kal_process_info(me, kal::process::info::cpu, &info) == kal_ok
                  && (info.present & kal::process::info::cpu);
-    kal_process_close(me);
+    kal::process::close(me);
     return ok ? info.cpu_ns : ~0ull;
 }
 
@@ -64,7 +64,7 @@ kal_duration granularity_elsewhere() {
         return ~0ull;
     int status = -1, terminated = -1;
     kal_process_wait(p, &status, &terminated);
-    kal_process_close(p);
+    kal::process::close(p);
     return terminated == 0 && status >= 0 ? static_cast<kal_duration>(status) : ~0ull;
 }
 }

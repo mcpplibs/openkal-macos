@@ -35,7 +35,7 @@ UTest conformance_fs_test{"conformance_fs", [] {
                     (kal::fs::open::read | kal::fs::open::write
                      | kal::fs::open::create | kal::fs::open::truncate).bits, &f) == kal_ok,
           "a file is created");
-    const kal_stream s = kal_fs_stream(f);
+    const kal_stream s = kal::fs::stream_of(f);
     const char payload[] = "conformance";
     check(kal::write(s, payload, sizeof(payload) - 1)
               == static_cast<kal_intptr>(sizeof(payload) - 1), "the file is written");
@@ -48,7 +48,7 @@ UTest conformance_fs_test{"conformance_fs", [] {
     check(r == static_cast<kal_intptr>(sizeof(payload) - 1), "the file reads back");
     for (kal_uintptr i = 0; i < sizeof(payload) - 1; ++i)
         check(back[i] == payload[i], "the contents match");
-    kal_fs_close_file(f);
+    kal::fs::close(f);
 
     // Enquiry reports what was written, and reports absence without failing.
     kal_node_info info{}; info.self_size = sizeof info;
@@ -68,7 +68,7 @@ UTest conformance_fs_test{"conformance_fs", [] {
     check(kal_fs_open(d, "inner", 5,
                     (kal::fs::open::read | kal::fs::open::write
                      | kal::fs::open::create | kal::fs::open::truncate).bits, &inner) == kal_ok, "a file is created within");
-    kal_fs_close_file(inner);
+    kal::fs::close(inner);
     kal_uintptr iter = 0; bool found = false;
     check(kal_fs_list_begin(d, &iter) == kal_ok, "enumeration begins");
     for (;;) {
@@ -88,7 +88,7 @@ UTest conformance_fs_test{"conformance_fs", [] {
     check(kal_fs_open_dir(d, "/etc", 4, &escape) != kal_ok, "an absolute name is refused");
 
     // A released handle is not valid, which the specification requires.
-    kal_fs_close_dir(d);
+    kal::fs::close(d);
     kal_file after{};
     check(kal_fs_open(d, "inner", 5, kal::fs::open::read.bits, &after) != kal_ok,
           "a released handle is not treated as valid");
@@ -108,7 +108,7 @@ UTest conformance_fs_test{"conformance_fs", [] {
                 char name[512]; kal_uintptr len = 0; int kind = 0;
                 kal_fs_list_next(again, &it, name, sizeof name, &len, &kind);
             }
-            kal_fs_close_dir(again);
+            kal::fs::close(again);
         }
         check(open_now() == before, "closing a directory ends an enumeration left part-way");
     }
@@ -119,7 +119,7 @@ UTest conformance_fs_test{"conformance_fs", [] {
         kal_dir once{}; kal_uintptr it = 0;
         if (kal_fs_open_dir(root, "okl_dir", 7, &once) == kal_ok
             && kal_fs_list_begin(once, &it) == kal_ok) {
-            kal_fs_close_dir(once);
+            kal::fs::close(once);
             char name[512]; kal_uintptr len = 0; int kind = 0;
             check(kal_fs_list_next(once, &it, name, sizeof name, &len, &kind) == kal_err_invalid,
                   "an enumeration of a closed directory is refused");
@@ -134,7 +134,7 @@ UTest conformance_fs_test{"conformance_fs", [] {
             check(kal_fs_list_next(b, &ia, name, sizeof name, &len, &kind) == kal_err_invalid,
                   "an iterator is refused with a directory that did not produce it");
         }
-        kal_fs_close_dir(a); kal_fs_close_dir(b);
+        kal::fs::close(a); kal::fs::close(b);
     }
 
     // A close that races a read of the same enumeration does not free what the
@@ -161,9 +161,9 @@ UTest conformance_fs_test{"conformance_fs", [] {
             race r{};
             if (kal_fs_open_dir(root, "okl_dir", 7, &r.d) != kal_ok) break;
             kal_task t{};
-            if (kal_task_start(reader, &r, &t) != kal_ok) { kal_fs_close_dir(r.d); break; }
+            if (kal_task_start(reader, &r, &t) != kal_ok) { kal::fs::close(r.d); break; }
             for (int spin = 0; spin < i * 10; ++spin) kal_task_yield();
-            kal_fs_close_dir(r.d);
+            kal::fs::close(r.d);
             kal_task_join(t);
             ended += r.told;
         }

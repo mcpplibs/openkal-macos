@@ -57,8 +57,8 @@ bool write_marker(kal_dir d, const char* text) {
     kal_file f{};
     const auto flags = kal::fs::open::write | kal::fs::open::create | kal::fs::open::truncate;
     if (kal::fs::open_file(d, kMarker, sizeof kMarker - 1, flags, &f) != kal_ok) return false;
-    const kal_intptr r = kal_stream_write(kal_fs_stream(f), text, len(text));
-    kal_fs_close_file(f);
+    const kal_intptr r = kal_stream_write(kal::fs::stream_of(f), text, len(text));
+    kal::fs::close(f);
     return r == static_cast<kal_intptr>(len(text));
 }
 
@@ -96,8 +96,8 @@ int grant_child(const std::vector<std::string>& argv) {
             kal_file f{}; char buf[64];
             if (kal::fs::open_file(d, kMarker, sizeof kMarker - 1, kal::fs::open::read, &f) != kal_ok)
                 return 60 + static_cast<int>(i);
-            const kal_intptr r = kal_stream_read(kal_fs_stream(f), buf, sizeof buf);
-            kal_fs_close_file(f);
+            const kal_intptr r = kal_stream_read(kal::fs::stream_of(f), buf, sizeof buf);
+            kal::fs::close(f);
             if (r < 0 || !same(buf, static_cast<kal_uintptr>(r), expect))
                 return 70 + static_cast<int>(i);
         }
@@ -130,7 +130,7 @@ int run_child(const kal_preopen* grants, kal_uintptr count,
         return -1;
     int status = -1, terminated = -1;
     kal_process_wait(p, &status, &terminated);
-    kal_process_close(p);
+    kal::process::close(p);
     return terminated == 0 ? status : -1;
 }
 
@@ -215,7 +215,7 @@ UTest conformance_spawn_test{"conformance_spawn", [] {
     // had open to list the directory is gone by the time it is tested.
     {
         kal_stream mine{}, theirs{};
-        const bool planted = kal_process_channel(&mine, &theirs) == kal_ok
+        const bool planted = kal_process_pipe(&mine, &theirs) == kal_ok
                           && dup2(static_cast<int>(theirs.h), 77) == 77;
         check(planted, "a descriptor without the close-on-exec flag is held");
 
@@ -235,21 +235,21 @@ UTest conformance_spawn_test{"conformance_spawn", [] {
         if (rc == kal_ok) {
             int status = -1, terminated = -1;
             kal_process_wait(p, &status, &terminated);
-            kal_process_close(p);
+            kal::process::close(p);
             check(terminated == 0 && status == 0,
                   "an ordinary program receives no descriptor above the three streams");
         }
         if (planted) {
-            kal_process_channel_close(kal_stream{ 77 });
-            kal_process_channel_close(mine);
-            kal_process_channel_close(theirs);
+            kal::process::close_pipe(kal_stream{ 77 });
+            kal::process::close_pipe(mine);
+            kal::process::close_pipe(theirs);
         }
     }
 
     kal_fs_remove(a, kMarker, sizeof kMarker - 1);
     kal_fs_remove(b, kMarker, sizeof kMarker - 1);
-    kal_fs_close_dir(a);
-    kal_fs_close_dir(b);
+    kal::fs::close(a);
+    kal::fs::close(b);
     kal_fs_remove(working(), da, len(da));
     kal_fs_remove(working(), db, len(db));
 

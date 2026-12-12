@@ -45,7 +45,7 @@ UTest conformance_space_task_test{"conformance_space_task", [] {
         if (rc != kal_ok) break;
         int status = 0, terminated = 0;
         check(kal_process_wait(p, &status, &terminated) == kal_ok, "the copy is waited for");
-        kal_process_close(p);
+        kal::process::close(p);
         check(terminated == 0 && status == 3, "the copy started a context, joined it, and started one with a least stack size");
         if (status != 3) {
             char line[] = "copy status: X\n";

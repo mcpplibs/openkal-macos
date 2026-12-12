@@ -15,6 +15,7 @@
 // Discarding is the advice (MADV_FREE): the contents are not specified there,
 // and the kernel takes the pages back when it wants them.
 #include "sys.h"
+#include "internal.h"
 #include <openkal/memory.h>
 #include <openkal/region.h>
 
@@ -76,6 +77,6 @@ void kal_region_release(void* addr, kal_uintptr size) {
     okm::sys(okm::nr_munmap, reinterpret_cast<okm_long>(addr), static_cast<okm_long>(size));
 }
 
-kal_uintptr kal_region_props(void) { return KAL_REGION_PROP_OVERCOMMIT; }
+kal_uintptr okm_region_props(void) { return KAL_REGION_PROP_OVERCOMMIT; }
 
 }

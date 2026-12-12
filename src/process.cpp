@@ -1,4 +1,5 @@
 #include "sys.h"
+#include "internal.h"
 #include "handle.h"
 #include "rights.h"
 
@@ -577,7 +578,7 @@ bool has_ended(kal_process h) {
 // `ri_lifetime_max_phys_footprint' at most), which is what the system's own
 // tools report for a program. The kernel keeps the record of an ended program
 // until it is collected, so `kal_process_wait' waits without collecting
-// (WNOWAIT) and `kal_process_close' collects (0.18): what a program used remains
+// (WNOWAIT) and `okm_process_close' collects (0.18): what a program used remains
 // readable while its handle is held.
 //
 // A UNIT IS A PROCESS GROUP, and this kernel lists a group's members
@@ -850,7 +851,7 @@ int kal_process_spawn(const kal_spawn* how,
     if (how->grant_count > 0 && how->grants == nullptr) return kal_err_invalid;
 
     // A LIFETIME THIS KERNEL CANNOT BIND IS REFUSED BEFORE ANYTHING STARTS.
-    // The reason is unchanged from 0.10 and is stated at kal_process_props: the
+    // The reason is unchanged from 0.10 and is stated at okm_process_props: the
     // binding must hold however the caller ends, including when it is killed
     // outright, and what this system offers instead is a WATCH, which needs a
     // live context to notice. Composing it would move the defect from "refused"
@@ -1152,7 +1153,7 @@ int kal_process_spawn(const kal_spawn* how,
 // implementation states that rather than concealing it. A caller that spawns
 // from one context, which is what a program using this operation does, is not
 // affected.
-int kal_process_channel(kal_stream* mine, kal_stream* theirs) {
+int kal_process_pipe(kal_stream* mine, kal_stream* theirs) {
     if (mine == nullptr || theirs == nullptr) return kal_err_invalid;
 
     okm_long second = 0;
@@ -1164,13 +1165,13 @@ int kal_process_channel(kal_stream* mine, kal_stream* theirs) {
     okm::sys(okm::nr_fcntl, second, f_setfd, fd_cloexec);
 
     // Bare descriptors, because openkal.stream's transfer operations take what
-    // this kernel takes. kal_fs_stream reports a file's stream the same way.
+    // this kernel takes. okm_fs_stream reports a file's stream the same way.
     *mine   = kal_stream{ static_cast<kal_uintptr>(first)  };   // the reading end
     *theirs = kal_stream{ static_cast<kal_uintptr>(second) };   // the writing end
     return kal_ok;
 }
 
-void kal_process_channel_close(kal_stream s) {
+void okm_pipe_close(kal_stream s) {
     // The standard streams are borrowed and are numbered 0, 1 and 2; closing one
     // of those through this operation would take a stream away from the whole
     // program.
@@ -1187,7 +1188,7 @@ int kal_process_wait(kal_process h, int* status, int* terminated_by_environment)
     if (handle_kind(h) == kind_self) return kal_err_invalid;
     if (handle_kind(h) == kind_opened) return kal_err_not_supported;
     // NOT COLLECTED HERE (0.18): waited for and left in the kernel's record
-    // until `kal_process_close', so that what it used remains readable.
+    // until `okm_process_close', so that what it used remains readable.
     bool ended = false;
     return okm::child_outcome(handle_pid(h), true, status, terminated_by_environment, ended);
 }
@@ -1355,7 +1356,7 @@ const kal_u32* kal_process_stop_requested(void) {
     // release for x86_64 on this system, so continuous integration compiles the
     // sources there and executes nothing --- and a trampoline that has never
     // been entered is the one thing this operation must not ship. Clause 6.2
-    // makes the absence a fact a caller reads, and `kal_process_props' below
+    // makes the absence a fact a caller reads, and `okm_process_props' below
     // does not claim the position.
     return 0;
 #endif
@@ -1440,7 +1441,7 @@ int kal_process_job_terminate(kal_job j) {
 }
 
 // A group here is a number and not a resource, so there is nothing to release.
-void kal_process_job_close(kal_job j) {
+void okm_job_close(kal_job j) {
     if (j.h == 0) return;
     lock_limited();
     if (limited* r = row_of(static_cast<okm_long>(j.h))) *r = limited{};
@@ -1485,7 +1486,7 @@ int kal_process_job_limit(kal_job j, kal_uintptr kind, kal_u64 value) {
 // Releasing the handle does not affect the program. A started program that has
 // ended is collected now, which `kal_process_wait' did not do (0.18); one still
 // running continues, and this environment collects it when the caller exits.
-void kal_process_close(kal_process h) {
+void okm_process_close(kal_process h) {
     if (h.h == 0 || handle_kind(h) != kind_child) return;
     alignas(8) unsigned char info[128] = {};
     okm_long r;
@@ -1504,10 +1505,10 @@ void kal_process_close(kal_process h) {
 // program, which is the architecture continuous integration executes.
 // JOB_OBSERVE is claimed where a reference can be made (clause 7.18, 0.26):
 // where the boot session's name and this program's start can be read.
-kal_uintptr kal_process_props(void) { return (units_observable() ? KAL_PROCESS_PROP_JOB_OBSERVE : 0u) |
+kal_uintptr okm_process_props(void) { return (units_observable() ? KAL_PROCESS_PROP_JOB_OBSERVE : 0u) |
     KAL_PROCESS_PROP_TERMINATE | KAL_PROCESS_PROP_STREAM_PASSING
   | KAL_PROCESS_PROP_EXIT_STATUS
-  | KAL_PROCESS_PROP_CHANNEL | KAL_PROCESS_PROP_GRANT_DIR
+  | KAL_PROCESS_PROP_PIPE | KAL_PROCESS_PROP_GRANT_DIR
   | KAL_PROCESS_PROP_JOB | KAL_PROCESS_PROP_JOB_USAGE | KAL_PROCESS_PROP_JOB_LIMIT_SUPERVISED
   | KAL_PROCESS_PROP_OPEN_ID
   | KAL_PROCESS_PROP_NULL_STREAMS

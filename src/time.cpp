@@ -1,4 +1,5 @@
 #include "sys.h"
+#include "internal.h"
 #include <openkal/time.h>
 
 // Time on this system.
@@ -78,7 +79,7 @@ void kal_time_sleep(kal_duration ns) {
 // exactly this divergence: a program measuring an interval across a suspension
 // obtains different answers from the two, and no operation could report which
 // it is dealing with.
-kal_uintptr kal_time_props(void) { return
+kal_uintptr okm_time_props(void) { return
     KAL_TIME_PROP_WALL_AVAILABLE | KAL_TIME_PROP_SLEEP_PRECISE; }
 
 }

@@ -1,4 +1,5 @@
 #include "sys.h"
+#include "internal.h"
 #include "handle.h"
 #include "rights.h"
 #include <openkal/fs.h>
@@ -435,6 +436,36 @@ void listing_give(listing* s, bool ended) {
 
 }  // namespace
 
+namespace okm {
+// A FILE WITH NO NAME (openkal 0.27, clause 7.23): a shared memory object whose name is removed as soon
+// as it is made, so nothing reaches it but a handle to it. The name is this program's and a count, so
+// two contexts never make the same one, and it is no longer than this system's 31 bytes. This system's
+// object is reached by mapping only: reading and writing it fail, and its length is given once.
+int anonymous_file(kal_uintptr len, kal_file* out) {
+    if (out == nullptr || len != 0) return kal_err_invalid;
+    static unsigned made = 0;
+    const unsigned n = __atomic_fetch_add(&made, 1u, __ATOMIC_RELAXED);
+    char name[32] = "/openkal.";
+    kal_uintptr at = 9;
+    auto put = [&](unsigned long v) {
+        char d[20]; int k = 0;
+        do { d[k++] = static_cast<char>('0' + v % 10); v /= 10; } while (v != 0 && k < 20);
+        while (k > 0 && at < sizeof name - 1) name[at++] = d[--k];
+    };
+    put(static_cast<unsigned long>(sys(nr_getpid)));
+    if (at < sizeof name - 1) name[at++] = '.';
+    put(n);
+    name[at] = 0;
+    const okm_long fd = sys(266 /* shm_open */, reinterpret_cast<okm_long>(name), o_rdwr | o_creat | o_excl, 0600);
+    if (failed(fd)) return translate(fd);
+    sys(267 /* shm_unlink */, reinterpret_cast<okm_long>(name));
+    sys(nr_fcntl, fd, f_setfd, fd_cloexec);
+    out->h = pack(static_cast<int>(fd));
+    if (out->h == 0) { sys(nr_close, fd); return kal_err_no_memory; }
+    return kal_ok;
+}
+}  // namespace okm
+
 extern "C" {
 
 kal_uintptr kal_fs_preopen_count(void) { kal_uintptr n = 0; table(&n); return n; }
@@ -476,6 +507,7 @@ int kal_fs_open_dir(kal_dir base, const char* name, kal_uintptr len, kal_dir* ou
 
 int kal_fs_open(kal_dir base, const char* name, kal_uintptr len,
                 kal_uintptr flags, kal_file* out) {
+    if (flags & KAL_OPEN_ANONYMOUS) return okm::anonymous_file(len, out);
     const int b = okm::unpack(base.h);
     if (b < 0 || out == nullptr || !okm::acceptable(name, len)) return kal_err_invalid;
     okm::terminated t(name, len); if (!t.ok) return kal_err_invalid;
@@ -510,7 +542,7 @@ int kal_fs_open(kal_dir base, const char* name, kal_uintptr len,
     return kal_ok;
 }
 
-void kal_fs_close_dir(kal_dir d) {
+void okm_fs_close_dir(kal_dir d) {
     const int fd = okm::unpack(d.h);
     if (fd < 0) return;
     // Before the close, because after it the number may already name another
@@ -520,11 +552,11 @@ void kal_fs_close_dir(kal_dir d) {
     okm::release(d.h);
 }
 
-void kal_fs_close_file(kal_file f) { okm::release(f.h); }
+void okm_fs_close_file(kal_file f) { okm::release(f.h); }
 
 kal_uintptr kal_fs_max_name(void) { return okm::max_name; }
 
-kal_stream kal_fs_stream(kal_file f) {
+kal_stream okm_fs_stream(kal_file f) {
     return kal_stream{ okm::stream_word(f.h) };
 }
 

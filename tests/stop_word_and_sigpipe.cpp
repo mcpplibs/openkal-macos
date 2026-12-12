@@ -91,11 +91,11 @@ UTest stop_word_and_sigpipe_test{"stop_word_and_sigpipe", [] {
 
     {
         kal_stream mine{}, theirs{};
-        check(kal_process_channel(&mine, &theirs) == kal_ok, "a channel is made");
-        kal_process_channel_close(mine);
+        check(kal_process_pipe(&mine, &theirs) == kal_ok, "a channel is made");
+        kal::process::close_pipe(mine);
         const kal_intptr r = kal_stream_write(theirs, "x", 1);
         check(r < 0, "writing to a stream whose reader is gone is reported, and the program lives");
-        kal_process_channel_close(theirs);
+        kal::process::close_pipe(theirs);
     }
 
     const kal_u32* word = kal_process_stop_requested();

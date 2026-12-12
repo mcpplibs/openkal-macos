@@ -51,7 +51,7 @@ void bounded_transfer_waits_on_the_stream() {
     int made = 0;
 
     for (; made < n; ++made) {
-        if (kal_process_channel(&mine[made], &theirs[made]) != kal_ok) break;
+        if (kal_process_pipe(&mine[made], &theirs[made]) != kal_ok) break;
         const char byte = 'x';
         if (kal_stream_write(theirs[made], &byte, 1) != 1) break;
     }
@@ -82,17 +82,17 @@ void bounded_transfer_waits_on_the_stream() {
     // observation above cannot be satisfied by an implementation that never
     // waits at all.
     kal_stream empty_mine{}, empty_theirs{};
-    if (kal_process_channel(&empty_mine, &empty_theirs) == kal_ok) {
+    if (kal_process_pipe(&empty_mine, &empty_theirs) == kal_ok) {
         char buf[1] = {};
         check(kal_timeout_read(empty_mine, buf, 1, 1000000) == -kal_err_again,
               "a bounded read of a stream with nothing waiting expires");
-        kal_process_channel_close(empty_theirs);
-        kal_process_channel_close(empty_mine);
+        kal::process::close_pipe(empty_theirs);
+        kal::process::close_pipe(empty_mine);
     }
 
     for (int i = 0; i < made; ++i) {
-        kal_process_channel_close(theirs[i]);
-        kal_process_channel_close(mine[i]);
+        kal::process::close_pipe(theirs[i]);
+        kal::process::close_pipe(mine[i]);
     }
 }
 

@@ -8,6 +8,7 @@
 // handler asks the kernel directly and allocates nothing, and reads a frame
 // only inside the stack of the context it interrupted.
 #include "sys.h"
+#include "internal.h"
 #include <openkal/debug.h>
 #include <openkal/exec.h>
 #include <openkal/prof.h>
@@ -468,7 +469,7 @@ extern "C" void okm_sample_handler(int, void*, void* uc) {
 
 extern "C" {
 
-kal_uintptr kal_debug_props(void) { return kHandlers ? KAL_DEBUG_PROP_FAULT_REPORT : 0; }
+kal_uintptr okm_debug_props(void) { return kHandlers ? KAL_DEBUG_PROP_FAULT_REPORT : 0; }
 
 kal_intptr kal_debug_symbolize(kal_uintptr address, char* out, kal_uintptr cap, kal_uintptr* start) {
     if (address == 0) return -static_cast<kal_intptr>(kal_err_not_found);
@@ -489,7 +490,7 @@ int  kal_prof_active(void) { return 0; }
 int  kal_prof_counter(const char*, kal_uintptr, const volatile kal_u64*) { return kal_ok; }
 void kal_prof_mark(const char*, kal_uintptr, int) {}
 
-kal_uintptr kal_prof_props(void) { return kHandlers ? KAL_PROF_PROP_SAMPLES | KAL_PROF_PROP_TOUCHES : 0; }
+kal_uintptr okm_prof_props(void) { return kHandlers ? KAL_PROF_PROP_SAMPLES | KAL_PROF_PROP_TOUCHES : 0; }
 
 int kal_prof_sample_begin(kal_u32 per_second) {
     if (!kHandlers) return kal_err_not_supported;

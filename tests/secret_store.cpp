@@ -125,7 +125,7 @@ child locked{"locked", [](std::vector<std::string> args) {
     if (rc != -static_cast<kal_intptr>(kal_err_again)) return 94;
     if (kal_secret_remove(s, service.data(), service.size(), account.data(), account.size()) != kal_err_again)
         return 95;
-    kal_secret_close(s);
+    kal::secret::close(s);
     kal_secret_store t{};
     if (kal_secret_open(&t) != kal_err_again) return 96;
     // Four answers, none of them the tool's five-second bound.
@@ -192,7 +192,7 @@ UTest secret_store_test{"secret_store", [] {
               static_cast<int>(kal_err_not_found))) << "a second removal finds nothing";
     expect(eq(security({"find-generic-password", "-s", service, "-a", account}).status, 44))
         << "the tool finds no item either (errSecItemNotFound)";
-    kal_secret_close(s);
+    kal::secret::close(s);
 
     if (!opted_in("OPENKAL_MACOS_SECRET_SCRATCH")) return;
 
